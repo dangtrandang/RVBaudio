@@ -1,0 +1,32 @@
+package com.rvbaudio.core.database.dao
+
+import androidx.room.Dao
+import androidx.room.Query
+import androidx.room.Upsert
+import com.rvbaudio.core.database.entity.ChapterEntity
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface ChapterDao {
+
+    @Upsert
+    suspend fun upsert(chapter: ChapterEntity)
+
+    @Upsert
+    suspend fun upsertAll(chapters: List<ChapterEntity>)
+
+    @Query("SELECT * FROM chapters WHERE id = :chapterId AND deletedAt IS NULL LIMIT 1")
+    suspend fun getById(chapterId: String): ChapterEntity?
+
+    @Query("SELECT * FROM chapters WHERE novelId = :novelId AND deletedAt IS NULL ORDER BY chapterOrder ASC")
+    suspend fun getByNovelId(novelId: String): List<ChapterEntity>
+
+    @Query("SELECT * FROM chapters WHERE novelId = :novelId AND deletedAt IS NULL ORDER BY chapterOrder ASC")
+    fun observeByNovelId(novelId: String): Flow<List<ChapterEntity>>
+
+    @Query("UPDATE chapters SET activeVersionId = :versionId, updatedAt = :updatedAt WHERE id = :chapterId")
+    suspend fun updateActiveVersionId(chapterId: String, versionId: String?, updatedAt: Long)
+
+    @Query("UPDATE chapters SET deletedAt = :deletedAt, updatedAt = :deletedAt WHERE id = :chapterId")
+    suspend fun softDelete(chapterId: String, deletedAt: Long)
+}

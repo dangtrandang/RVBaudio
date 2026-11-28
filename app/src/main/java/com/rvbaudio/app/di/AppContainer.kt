@@ -1,12 +1,55 @@
 package com.rvbaudio.app.di
 
 import android.content.Context
+import androidx.room.Room
+import com.rvbaudio.core.database.RvbDatabase
+import com.rvbaudio.core.database.dao.BackgroundTaskDao
+import com.rvbaudio.core.database.dao.ChapterDao
+import com.rvbaudio.core.database.dao.ChapterVersionDao
+import com.rvbaudio.core.database.dao.NovelDao
+import com.rvbaudio.core.database.dao.ReadingProgressDao
+import com.rvbaudio.core.storage.ChapterVersionStore
+import com.rvbaudio.core.storage.FileStorageManager
+import com.rvbaudio.domain.service.TextBlockParser
 
 /**
  * Manual DI container scoped to the Application lifecycle.
  * Holds only applicationContext to prevent leaking Activity instances.
- * Data layer dependencies (Room, FileStorageManager, Repositories) will be wired in Task 0.3+.
  */
 class AppContainer(context: Context) {
     val appContext: Context = context.applicationContext
+
+    val textBlockParser: TextBlockParser by lazy { TextBlockParser() }
+
+    val fileStorageManager: FileStorageManager by lazy {
+        FileStorageManager(
+            rootDir = appContext.filesDir,
+            textBlockParser = textBlockParser,
+        )
+    }
+
+    val database: RvbDatabase by lazy {
+        Room.databaseBuilder(
+            appContext,
+            RvbDatabase::class.java,
+            DATABASE_NAME,
+        ).build()
+    }
+
+    val novelDao: NovelDao by lazy { database.novelDao() }
+    val chapterDao: ChapterDao by lazy { database.chapterDao() }
+    val chapterVersionDao: ChapterVersionDao by lazy { database.chapterVersionDao() }
+    val readingProgressDao: ReadingProgressDao by lazy { database.readingProgressDao() }
+    val backgroundTaskDao: BackgroundTaskDao by lazy { database.backgroundTaskDao() }
+
+    val chapterVersionStore: ChapterVersionStore by lazy {
+        ChapterVersionStore(
+            database = database,
+            fileStorageManager = fileStorageManager,
+        )
+    }
+
+    private companion object {
+        const val DATABASE_NAME = "rvbaudio.db"
+    }
 }
