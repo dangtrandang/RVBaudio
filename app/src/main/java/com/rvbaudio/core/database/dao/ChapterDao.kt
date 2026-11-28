@@ -38,6 +38,9 @@ interface ChapterDao {
     @Query("UPDATE chapters SET activeVersionId = :versionId, updatedAt = :updatedAt WHERE id = :chapterId")
     suspend fun updateActiveVersionId(chapterId: String, versionId: String?, updatedAt: Long)
 
+    @Query("UPDATE chapters SET downloadStatus = :status, updatedAt = :updatedAt WHERE id = :chapterId")
+    suspend fun updateDownloadStatus(chapterId: String, status: String, updatedAt: Long)
+
     @Query("UPDATE chapters SET deletedAt = :deletedAt, updatedAt = :deletedAt WHERE id = :chapterId")
     suspend fun softDelete(chapterId: String, deletedAt: Long)
 }

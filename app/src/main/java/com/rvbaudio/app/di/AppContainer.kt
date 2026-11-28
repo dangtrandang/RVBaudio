@@ -15,6 +15,9 @@ import com.rvbaudio.core.network.WebViewFetcher
 import com.rvbaudio.core.storage.ChapterVersionStore
 import com.rvbaudio.core.storage.FileStorageManager
 import com.rvbaudio.core.storage.ReaderPreferences
+import com.rvbaudio.core.task.ChapterDownloadExecutor
+import com.rvbaudio.core.task.TaskQueueManager
+import com.rvbaudio.core.task.TaskRecoveryCoordinator
 import com.rvbaudio.data.repository.ChapterRepository
 import com.rvbaudio.data.repository.NovelRepository
 import com.rvbaudio.data.repository.SiteProfileRepository
@@ -110,6 +113,33 @@ class AppContainer(context: Context) {
             chapterDao = chapterDao,
             chapterVersionStore = chapterVersionStore,
             textBlockParser = textBlockParser,
+        )
+    }
+
+    val taskRecoveryCoordinator: TaskRecoveryCoordinator by lazy {
+        TaskRecoveryCoordinator(
+            backgroundTaskDao = backgroundTaskDao,
+            fileStorageManager = fileStorageManager,
+        )
+    }
+
+    val taskQueueManager: TaskQueueManager by lazy {
+        TaskQueueManager(
+            appContext = appContext,
+            backgroundTaskDao = backgroundTaskDao,
+        )
+    }
+
+    val chapterDownloadExecutor: ChapterDownloadExecutor by lazy {
+        ChapterDownloadExecutor(
+            backgroundTaskDao = backgroundTaskDao,
+            chapterDao = chapterDao,
+            chapterVersionDao = chapterVersionDao,
+            siteProfileRepository = siteProfileRepository,
+            importCoordinator = importCoordinator,
+            extractionEngine = extractionEngine,
+            textBlockParser = textBlockParser,
+            chapterVersionStore = chapterVersionStore,
         )
     }
 

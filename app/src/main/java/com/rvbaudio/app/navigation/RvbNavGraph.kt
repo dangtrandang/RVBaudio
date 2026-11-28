@@ -204,6 +204,8 @@ fun RvbNavGraph(
                     novelRepository = appContainer.novelRepository,
                     chapterRepository = appContainer.chapterRepository,
                     txtImporter = appContainer.txtImporter,
+                    importCoordinator = appContainer.importCoordinator,
+                    taskQueueManager = appContainer.taskQueueManager,
                 ),
             )
             NovelDetailScreen(

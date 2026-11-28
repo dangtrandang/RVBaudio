@@ -18,6 +18,7 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -29,7 +30,10 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import com.rvbaudio.domain.model.DownloadStatus
+import com.rvbaudio.domain.model.TaskStatus
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -183,6 +187,62 @@ fun NovelDetailScreen(
                 }
             }
 
+            if (novel.sourceUrl != null) {
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        OutlinedButton(
+                            enabled = !state.isImporting,
+                            onClick = viewModel::refreshTocFromWeb,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text("Cập nhật chương")
+                        }
+                        OutlinedButton(
+                            onClick = viewModel::downloadAllPendingChapters,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text("Tải tất cả")
+                        }
+                    }
+                }
+            }
+
+            state.activeTask?.let { task ->
+                item {
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(
+                                text = "Tải chương: ${task.completedItems}/${task.totalItems} (${task.status})",
+                                style = MaterialTheme.typography.labelMedium,
+                            )
+                            val fraction = if (task.totalItems > 0) {
+                                task.completedItems.toFloat() / task.totalItems.toFloat()
+                            } else {
+                                0f
+                            }
+                            LinearProgressIndicator(
+                                progress = { fraction },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (task.status == TaskStatus.PAUSED) {
+                                    TextButton(onClick = viewModel::resumeActiveTask) { Text("Tiếp tục") }
+                                } else {
+                                    TextButton(onClick = viewModel::pauseActiveTask) { Text("Tạm dừng") }
+                                }
+                                TextButton(onClick = viewModel::cancelActiveTask) { Text("Hủy") }
+                            }
+                        }
+                    }
+                }
+            }
+
             if (state.isImporting) {
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -232,10 +292,21 @@ fun NovelDetailScreen(
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Text(
-                                text = if (isCurrent) "Chương #${chapter.chapterOrder} • Đang đọc" else "Chương #${chapter.chapterOrder}",
+                                text = buildString {
+                                    append("Chương #${chapter.chapterOrder}")
+                                    if (isCurrent) append(" • Đang đọc")
+                                    if (chapter.downloadStatus != DownloadStatus.DOWNLOADED) {
+                                        append(" • ${chapter.downloadStatus}")
+                                    }
+                                },
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
+                        }
+                        if (chapter.downloadStatus != DownloadStatus.DOWNLOADED && !chapter.sourceUrl.isNullOrBlank()) {
+                            TextButton(onClick = { viewModel.downloadSingleChapter(chapter.id) }) {
+                                Text("Tải")
+                            }
                         }
                         IconButton(onClick = { viewModel.deleteChapter(chapter.id) }) {
                             Icon(
