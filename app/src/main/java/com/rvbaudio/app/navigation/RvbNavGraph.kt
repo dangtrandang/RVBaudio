@@ -30,6 +30,8 @@ import com.rvbaudio.feature.library.LibraryScreen
 import com.rvbaudio.feature.library.LibraryViewModel
 import com.rvbaudio.feature.novel.NovelDetailScreen
 import com.rvbaudio.feature.novel.NovelDetailViewModel
+import com.rvbaudio.feature.reader.ReaderScreen
+import com.rvbaudio.feature.reader.ReaderViewModel
 import com.rvbaudio.feature.settings.SettingsScreen
 
 private data class TopLevelDestination(
@@ -164,6 +166,31 @@ fun RvbNavGraph(
                 onOpenChapter = { chapterId ->
                     navController.navigate(Routes.reader(novelId, chapterId))
                 },
+            )
+        }
+        composable(
+            route = Routes.READER,
+            arguments = listOf(
+                navArgument(Routes.ARG_NOVEL_ID) { type = NavType.StringType },
+                navArgument(Routes.ARG_CHAPTER_ID) { type = NavType.StringType },
+            ),
+        ) { backStackEntry ->
+            val novelId = backStackEntry.arguments?.getString(Routes.ARG_NOVEL_ID) ?: return@composable
+            val chapterId = backStackEntry.arguments?.getString(Routes.ARG_CHAPTER_ID) ?: return@composable
+            val vm: ReaderViewModel = viewModel(
+                key = "reader_${novelId}_$chapterId",
+                factory = ReaderViewModel.Factory(
+                    novelId = novelId,
+                    initialChapterId = chapterId,
+                    novelRepository = appContainer.novelRepository,
+                    chapterRepository = appContainer.chapterRepository,
+                    readerPreferences = appContainer.readerPreferences,
+                    positionResolver = appContainer.readingPositionResolver,
+                ),
+            )
+            ReaderScreen(
+                viewModel = vm,
+                onBack = { navController.popBackStack() },
             )
         }
     }

@@ -10,8 +10,10 @@ import com.rvbaudio.core.database.dao.NovelDao
 import com.rvbaudio.core.database.dao.ReadingProgressDao
 import com.rvbaudio.core.storage.ChapterVersionStore
 import com.rvbaudio.core.storage.FileStorageManager
+import com.rvbaudio.core.storage.ReaderPreferences
 import com.rvbaudio.data.repository.ChapterRepository
 import com.rvbaudio.data.repository.NovelRepository
+import com.rvbaudio.domain.service.ReadingPositionResolver
 import com.rvbaudio.domain.service.TextBlockParser
 import com.rvbaudio.domain.service.TxtImporter
 
@@ -62,6 +64,8 @@ class AppContainer(context: Context) {
     }
 
     val txtImporter: TxtImporter by lazy { TxtImporter() }
+    val readingPositionResolver: ReadingPositionResolver by lazy { ReadingPositionResolver() }
+    val readerPreferences: ReaderPreferences by lazy { ReaderPreferences(appContext) }
 
     val chapterRepository: ChapterRepository by lazy {
         ChapterRepository(
