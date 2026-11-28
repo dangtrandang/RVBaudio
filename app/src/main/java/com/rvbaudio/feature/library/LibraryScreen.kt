@@ -48,6 +48,7 @@ import com.rvbaudio.data.repository.NovelWithProgress
 fun LibraryScreen(
     viewModel: LibraryViewModel,
     onOpenNovel: (String) -> Unit,
+    onOpenWebImport: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -81,22 +82,27 @@ fun LibraryScreen(
                     text = "Thư viện",
                     style = MaterialTheme.typography.headlineSmall,
                 )
-                Box {
-                    TextButton(onClick = { sortMenuExpanded = true }) {
-                        Text(state.sort.label)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = onOpenWebImport) {
+                        Text("Nhập Web")
                     }
-                    DropdownMenu(
-                        expanded = sortMenuExpanded,
-                        onDismissRequest = { sortMenuExpanded = false },
-                    ) {
-                        LibrarySort.entries.forEach { sortOption ->
-                            DropdownMenuItem(
-                                text = { Text(sortOption.label) },
-                                onClick = {
-                                    viewModel.onSortChange(sortOption)
-                                    sortMenuExpanded = false
-                                },
-                            )
+                    Box {
+                        TextButton(onClick = { sortMenuExpanded = true }) {
+                            Text(state.sort.label)
+                        }
+                        DropdownMenu(
+                            expanded = sortMenuExpanded,
+                            onDismissRequest = { sortMenuExpanded = false },
+                        ) {
+                            LibrarySort.entries.forEach { sortOption ->
+                                DropdownMenuItem(
+                                    text = { Text(sortOption.label) },
+                                    onClick = {
+                                        viewModel.onSortChange(sortOption)
+                                        sortMenuExpanded = false
+                                    },
+                                )
+                            }
                         }
                     }
                 }

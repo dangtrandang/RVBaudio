@@ -17,7 +17,9 @@ import com.rvbaudio.core.storage.FileStorageManager
 import com.rvbaudio.core.storage.ReaderPreferences
 import com.rvbaudio.data.repository.ChapterRepository
 import com.rvbaudio.data.repository.NovelRepository
+import com.rvbaudio.data.repository.SiteProfileRepository
 import com.rvbaudio.domain.service.ExtractionEngine
+import com.rvbaudio.domain.service.ImportCoordinator
 import com.rvbaudio.domain.service.ReadabilityFallback
 import com.rvbaudio.domain.service.ReadingPositionResolver
 import com.rvbaudio.domain.service.TextBlockParser
@@ -88,6 +90,24 @@ class AppContainer(context: Context) {
             chapterDao = chapterDao,
             chapterVersionDao = chapterVersionDao,
             readingProgressDao = readingProgressDao,
+            chapterVersionStore = chapterVersionStore,
+            textBlockParser = textBlockParser,
+        )
+    }
+
+    val siteProfileRepository: SiteProfileRepository by lazy {
+        SiteProfileRepository(siteProfileDao)
+    }
+
+    val importCoordinator: ImportCoordinator by lazy {
+        ImportCoordinator(
+            httpFetcher = httpFetcher,
+            webViewFetcher = webViewFetcher,
+            extractionEngine = extractionEngine,
+            siteProfileRepository = siteProfileRepository,
+            novelRepository = novelRepository,
+            novelDao = novelDao,
+            chapterDao = chapterDao,
             chapterVersionStore = chapterVersionStore,
             textBlockParser = textBlockParser,
         )

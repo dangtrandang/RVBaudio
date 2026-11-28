@@ -1,9 +1,14 @@
 package com.rvbaudio.app.navigation
 
+import android.net.Uri
+
 object Routes {
     const val HOME = "home"
     const val LIBRARY = "library"
     const val SETTINGS = "settings"
+    const val WEB_IMPORT = "web_import"
+    const val ARG_URL = "url"
+    const val BROWSER = "browser?$ARG_URL={$ARG_URL}"
 
     const val ARG_NOVEL_ID = "novelId"
     const val ARG_CHAPTER_ID = "chapterId"
@@ -13,4 +18,5 @@ object Routes {
 
     fun novelDetail(novelId: String): String = "novel/$novelId"
     fun reader(novelId: String, chapterId: String): String = "reader/$novelId/$chapterId"
+    fun browser(initialUrl: String = ""): String = "browser?$ARG_URL=${Uri.encode(initialUrl)}"
 }

@@ -15,6 +15,12 @@ interface NovelDao {
     @Query("SELECT * FROM novels WHERE id = :novelId AND deletedAt IS NULL LIMIT 1")
     suspend fun getById(novelId: String): NovelEntity?
 
+    @Query("SELECT * FROM novels WHERE sourceUrl = :sourceUrl AND deletedAt IS NULL LIMIT 1")
+    suspend fun getBySourceUrl(sourceUrl: String): NovelEntity?
+
+    @Query("SELECT * FROM novels WHERE autoCheckUpdate = 1 AND sourceUrl IS NOT NULL AND deletedAt IS NULL")
+    suspend fun getAutoUpdateNovels(): List<NovelEntity>
+
     @Query("SELECT * FROM novels WHERE deletedAt IS NULL ORDER BY updatedAt DESC")
     suspend fun getActiveNovels(): List<NovelEntity>
 

@@ -24,6 +24,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.rvbaudio.app.di.AppContainer
+import com.rvbaudio.feature.browser.BrowserScreen
 import com.rvbaudio.feature.home.HomeScreen
 import com.rvbaudio.feature.home.HomeViewModel
 import com.rvbaudio.feature.library.LibraryScreen
@@ -33,6 +34,8 @@ import com.rvbaudio.feature.novel.NovelDetailViewModel
 import com.rvbaudio.feature.reader.ReaderScreen
 import com.rvbaudio.feature.reader.ReaderViewModel
 import com.rvbaudio.feature.settings.SettingsScreen
+import com.rvbaudio.feature.webimport.WebImportScreen
+import com.rvbaudio.feature.webimport.WebImportViewModel
 
 private data class TopLevelDestination(
     val route: String,
@@ -141,10 +144,53 @@ fun RvbNavGraph(
                 onOpenNovel = { novelId ->
                     navController.navigate(Routes.novelDetail(novelId))
                 },
+                onOpenWebImport = {
+                    navController.navigate(Routes.WEB_IMPORT)
+                },
             )
         }
         composable(Routes.SETTINGS) {
-            SettingsScreen()
+            SettingsScreen(
+                onOpenWebImport = { navController.navigate(Routes.WEB_IMPORT) },
+                onOpenBrowser = { navController.navigate(Routes.browser()) },
+            )
+        }
+        composable(Routes.WEB_IMPORT) {
+            val vm: WebImportViewModel = viewModel(
+                factory = WebImportViewModel.Factory(
+                    importCoordinator = appContainer.importCoordinator,
+                    siteProfileRepository = appContainer.siteProfileRepository,
+                ),
+            )
+            WebImportScreen(
+                viewModel = vm,
+                onBack = { navController.popBackStack() },
+                onOpenBrowser = { initialUrl ->
+                    navController.navigate(Routes.browser(initialUrl))
+                },
+                onNovelImported = { novelId ->
+                    navController.navigate(Routes.novelDetail(novelId))
+                },
+            )
+        }
+        composable(
+            route = Routes.BROWSER,
+            arguments = listOf(
+                navArgument(Routes.ARG_URL) {
+                    type = NavType.StringType
+                    defaultValue = ""
+                },
+            ),
+        ) { backStackEntry ->
+            val initialUrl = backStackEntry.arguments?.getString(Routes.ARG_URL).orEmpty()
+            BrowserScreen(
+                initialUrl = initialUrl,
+                importCoordinator = appContainer.importCoordinator,
+                onBack = { navController.popBackStack() },
+                onNovelImported = { novelId ->
+                    navController.navigate(Routes.novelDetail(novelId))
+                },
+            )
         }
         composable(
             route = Routes.NOVEL_DETAIL,
