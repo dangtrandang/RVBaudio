@@ -8,11 +8,17 @@ import com.rvbaudio.core.database.dao.ChapterDao
 import com.rvbaudio.core.database.dao.ChapterVersionDao
 import com.rvbaudio.core.database.dao.NovelDao
 import com.rvbaudio.core.database.dao.ReadingProgressDao
+import com.rvbaudio.core.database.dao.SiteProfileDao
+import com.rvbaudio.core.network.DomSimplifier
+import com.rvbaudio.core.network.HttpFetcher
+import com.rvbaudio.core.network.WebViewFetcher
 import com.rvbaudio.core.storage.ChapterVersionStore
 import com.rvbaudio.core.storage.FileStorageManager
 import com.rvbaudio.core.storage.ReaderPreferences
 import com.rvbaudio.data.repository.ChapterRepository
 import com.rvbaudio.data.repository.NovelRepository
+import com.rvbaudio.domain.service.ExtractionEngine
+import com.rvbaudio.domain.service.ReadabilityFallback
 import com.rvbaudio.domain.service.ReadingPositionResolver
 import com.rvbaudio.domain.service.TextBlockParser
 import com.rvbaudio.domain.service.TxtImporter
@@ -38,7 +44,9 @@ class AppContainer(context: Context) {
             appContext,
             RvbDatabase::class.java,
             DATABASE_NAME,
-        ).build()
+        )
+            .addMigrations(RvbDatabase.MIGRATION_1_2)
+            .build()
     }
 
     val novelDao: NovelDao by lazy { database.novelDao() }
@@ -46,6 +54,13 @@ class AppContainer(context: Context) {
     val chapterVersionDao: ChapterVersionDao by lazy { database.chapterVersionDao() }
     val readingProgressDao: ReadingProgressDao by lazy { database.readingProgressDao() }
     val backgroundTaskDao: BackgroundTaskDao by lazy { database.backgroundTaskDao() }
+    val siteProfileDao: SiteProfileDao by lazy { database.siteProfileDao() }
+
+    val httpFetcher: HttpFetcher by lazy { HttpFetcher() }
+    val webViewFetcher: WebViewFetcher by lazy { WebViewFetcher(appContext) }
+    val domSimplifier: DomSimplifier by lazy { DomSimplifier() }
+    val readabilityFallback: ReadabilityFallback by lazy { ReadabilityFallback() }
+    val extractionEngine: ExtractionEngine by lazy { ExtractionEngine(readabilityFallback) }
 
     val chapterVersionStore: ChapterVersionStore by lazy {
         ChapterVersionStore(
