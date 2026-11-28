@@ -18,6 +18,9 @@ interface ReadingProgressDao {
     @Query("SELECT * FROM reading_progress WHERE novelId = :novelId LIMIT 1")
     fun observeByNovelId(novelId: String): Flow<ReadingProgressEntity?>
 
+    @Query("SELECT * FROM reading_progress")
+    fun observeAll(): Flow<List<ReadingProgressEntity>>
+
     @Query("DELETE FROM reading_progress WHERE novelId = :novelId")
     suspend fun deleteByNovelId(novelId: String)
 }

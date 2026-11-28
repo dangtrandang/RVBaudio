@@ -64,6 +64,28 @@ class FileStorageManager(
 
     fun novelCoverRelativePath(novelId: String): String = "novels/$novelId/cover.jpg"
 
+    fun writeNovelCover(novelId: String, bytes: ByteArray): String? {
+        if (bytes.isEmpty()) return null
+        val relativePath = novelCoverRelativePath(novelId)
+        var tempFile: File? = null
+        return try {
+            val targetFile = resolveFile(relativePath)
+            val parentDir = targetFile.parentFile ?: return null
+            if (!parentDir.exists() && !parentDir.mkdirs()) return null
+            tempFile = File(parentDir, "${targetFile.name}$TEMP_SUFFIX")
+            FileOutputStream(tempFile).use { fos ->
+                fos.write(bytes)
+                fos.flush()
+                fos.fd.sync()
+            }
+            moveAtomically(tempFile, targetFile)
+            relativePath
+        } catch (_: Throwable) {
+            tempFile?.let { if (it.exists()) it.delete() }
+            null
+        }
+    }
+
     fun resolveFile(relativePath: String): File {
         val canonicalRoot = rootDir.canonicalFile
         val resolved = File(canonicalRoot, relativePath).canonicalFile

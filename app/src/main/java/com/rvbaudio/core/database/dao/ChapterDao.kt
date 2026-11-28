@@ -6,6 +6,11 @@ import androidx.room.Upsert
 import com.rvbaudio.core.database.entity.ChapterEntity
 import kotlinx.coroutines.flow.Flow
 
+data class NovelChapterCount(
+    val novelId: String,
+    val count: Int,
+)
+
 @Dao
 interface ChapterDao {
 
@@ -23,6 +28,12 @@ interface ChapterDao {
 
     @Query("SELECT * FROM chapters WHERE novelId = :novelId AND deletedAt IS NULL ORDER BY chapterOrder ASC")
     fun observeByNovelId(novelId: String): Flow<List<ChapterEntity>>
+
+    @Query("SELECT MAX(chapterOrder) FROM chapters WHERE novelId = :novelId AND deletedAt IS NULL")
+    suspend fun getMaxChapterOrder(novelId: String): Int?
+
+    @Query("SELECT novelId, COUNT(*) AS count FROM chapters WHERE deletedAt IS NULL GROUP BY novelId")
+    fun observeChapterCounts(): Flow<List<NovelChapterCount>>
 
     @Query("UPDATE chapters SET activeVersionId = :versionId, updatedAt = :updatedAt WHERE id = :chapterId")
     suspend fun updateActiveVersionId(chapterId: String, versionId: String?, updatedAt: Long)

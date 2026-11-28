@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -22,7 +23,9 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.rvbaudio.app.di.AppContainer
 import com.rvbaudio.feature.home.HomeScreen
+import com.rvbaudio.feature.home.HomeViewModel
 import com.rvbaudio.feature.library.LibraryScreen
+import com.rvbaudio.feature.library.LibraryViewModel
 import com.rvbaudio.feature.settings.SettingsScreen
 
 private data class TopLevelDestination(
@@ -51,7 +54,7 @@ private val topLevelDestinations = listOf(
 
 @Composable
 fun RvbAudioRoot(
-    @Suppress("UNUSED_PARAMETER") appContainer: AppContainer,
+    appContainer: AppContainer,
     navController: NavHostController = rememberNavController(),
 ) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -91,6 +94,7 @@ fun RvbAudioRoot(
         },
     ) { innerPadding ->
         RvbNavGraph(
+            appContainer = appContainer,
             navController = navController,
             modifier = Modifier.padding(innerPadding),
         )
@@ -99,6 +103,7 @@ fun RvbAudioRoot(
 
 @Composable
 fun RvbNavGraph(
+    appContainer: AppContainer,
     navController: NavHostController,
     modifier: Modifier = Modifier,
 ) {
@@ -108,10 +113,29 @@ fun RvbNavGraph(
         modifier = modifier,
     ) {
         composable(Routes.HOME) {
-            HomeScreen()
+            val vm: HomeViewModel = viewModel(
+                factory = HomeViewModel.Factory(appContainer.novelRepository),
+            )
+            HomeScreen(
+                viewModel = vm,
+                onOpenNovel = { novelId ->
+                    navController.navigate(Routes.novelDetail(novelId))
+                },
+                onContinueReading = { novelId, chapterId ->
+                    navController.navigate(Routes.reader(novelId, chapterId))
+                },
+            )
         }
         composable(Routes.LIBRARY) {
-            LibraryScreen()
+            val vm: LibraryViewModel = viewModel(
+                factory = LibraryViewModel.Factory(appContainer.novelRepository),
+            )
+            LibraryScreen(
+                viewModel = vm,
+                onOpenNovel = { novelId ->
+                    navController.navigate(Routes.novelDetail(novelId))
+                },
+            )
         }
         composable(Routes.SETTINGS) {
             SettingsScreen()

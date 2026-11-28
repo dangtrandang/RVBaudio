@@ -10,6 +10,7 @@ import com.rvbaudio.core.database.dao.NovelDao
 import com.rvbaudio.core.database.dao.ReadingProgressDao
 import com.rvbaudio.core.storage.ChapterVersionStore
 import com.rvbaudio.core.storage.FileStorageManager
+import com.rvbaudio.data.repository.NovelRepository
 import com.rvbaudio.domain.service.TextBlockParser
 
 /**
@@ -45,6 +46,15 @@ class AppContainer(context: Context) {
     val chapterVersionStore: ChapterVersionStore by lazy {
         ChapterVersionStore(
             database = database,
+            fileStorageManager = fileStorageManager,
+        )
+    }
+
+    val novelRepository: NovelRepository by lazy {
+        NovelRepository(
+            novelDao = novelDao,
+            chapterDao = chapterDao,
+            readingProgressDao = readingProgressDao,
             fileStorageManager = fileStorageManager,
         )
     }
