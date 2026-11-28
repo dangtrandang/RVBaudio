@@ -17,15 +17,19 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.rvbaudio.app.di.AppContainer
 import com.rvbaudio.feature.home.HomeScreen
 import com.rvbaudio.feature.home.HomeViewModel
 import com.rvbaudio.feature.library.LibraryScreen
 import com.rvbaudio.feature.library.LibraryViewModel
+import com.rvbaudio.feature.novel.NovelDetailScreen
+import com.rvbaudio.feature.novel.NovelDetailViewModel
 import com.rvbaudio.feature.settings.SettingsScreen
 
 private data class TopLevelDestination(
@@ -139,6 +143,28 @@ fun RvbNavGraph(
         }
         composable(Routes.SETTINGS) {
             SettingsScreen()
+        }
+        composable(
+            route = Routes.NOVEL_DETAIL,
+            arguments = listOf(navArgument(Routes.ARG_NOVEL_ID) { type = NavType.StringType }),
+        ) { backStackEntry ->
+            val novelId = backStackEntry.arguments?.getString(Routes.ARG_NOVEL_ID) ?: return@composable
+            val vm: NovelDetailViewModel = viewModel(
+                key = "novel_$novelId",
+                factory = NovelDetailViewModel.Factory(
+                    novelId = novelId,
+                    novelRepository = appContainer.novelRepository,
+                    chapterRepository = appContainer.chapterRepository,
+                    txtImporter = appContainer.txtImporter,
+                ),
+            )
+            NovelDetailScreen(
+                viewModel = vm,
+                onBack = { navController.popBackStack() },
+                onOpenChapter = { chapterId ->
+                    navController.navigate(Routes.reader(novelId, chapterId))
+                },
+            )
         }
     }
 }

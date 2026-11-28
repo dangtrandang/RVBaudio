@@ -10,8 +10,10 @@ import com.rvbaudio.core.database.dao.NovelDao
 import com.rvbaudio.core.database.dao.ReadingProgressDao
 import com.rvbaudio.core.storage.ChapterVersionStore
 import com.rvbaudio.core.storage.FileStorageManager
+import com.rvbaudio.data.repository.ChapterRepository
 import com.rvbaudio.data.repository.NovelRepository
 import com.rvbaudio.domain.service.TextBlockParser
+import com.rvbaudio.domain.service.TxtImporter
 
 /**
  * Manual DI container scoped to the Application lifecycle.
@@ -56,6 +58,19 @@ class AppContainer(context: Context) {
             chapterDao = chapterDao,
             readingProgressDao = readingProgressDao,
             fileStorageManager = fileStorageManager,
+        )
+    }
+
+    val txtImporter: TxtImporter by lazy { TxtImporter() }
+
+    val chapterRepository: ChapterRepository by lazy {
+        ChapterRepository(
+            novelDao = novelDao,
+            chapterDao = chapterDao,
+            chapterVersionDao = chapterVersionDao,
+            readingProgressDao = readingProgressDao,
+            chapterVersionStore = chapterVersionStore,
+            textBlockParser = textBlockParser,
         )
     }
 
