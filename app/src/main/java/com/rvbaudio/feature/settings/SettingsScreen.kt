@@ -15,6 +15,8 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun SettingsScreen(
     onOpenAiSettings: () -> Unit = {},
+    onOpenTtsSettings: () -> Unit = {},
+    onOpenStorageBackup: () -> Unit = {},
     onOpenWebImport: () -> Unit = {},
     onOpenBrowser: () -> Unit = {},
     modifier: Modifier = Modifier,
@@ -38,6 +40,34 @@ fun SettingsScreen(
                 Text(text = "Cấu hình AI mặc định", style = MaterialTheme.typography.titleMedium)
                 Text(
                     text = "Provider, Base URL, API Key và Model dùng chung toàn app",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        Card(
+            onClick = onOpenTtsSettings,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text(text = "TTS & Audiobook", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    text = "Chọn Local Android TTS hoặc API TTS, tốc độ đọc và giọng đọc",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        Card(
+            onClick = onOpenStorageBackup,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text(text = "Sao lưu & Dung lượng", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    text = "Xuất/nhập gói ZIP + JSON, dọn Audio Cache & tệp tạm",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

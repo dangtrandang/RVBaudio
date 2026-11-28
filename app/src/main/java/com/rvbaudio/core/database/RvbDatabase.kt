@@ -4,6 +4,7 @@ import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.rvbaudio.core.database.dao.AudioSegmentDao
 import com.rvbaudio.core.database.dao.BackgroundTaskDao
 import com.rvbaudio.core.database.dao.ChapterDao
 import com.rvbaudio.core.database.dao.ChapterVersionDao
@@ -11,6 +12,8 @@ import com.rvbaudio.core.database.dao.MemoryDao
 import com.rvbaudio.core.database.dao.NovelDao
 import com.rvbaudio.core.database.dao.ReadingProgressDao
 import com.rvbaudio.core.database.dao.SiteProfileDao
+import com.rvbaudio.core.database.dao.SpeechDao
+import com.rvbaudio.core.database.entity.AudioSegmentEntity
 import com.rvbaudio.core.database.entity.BackgroundTaskEntity
 import com.rvbaudio.core.database.entity.ChapterEntity
 import com.rvbaudio.core.database.entity.ChapterSummaryEntity
@@ -22,6 +25,8 @@ import com.rvbaudio.core.database.entity.MemoryTermEntity
 import com.rvbaudio.core.database.entity.NovelEntity
 import com.rvbaudio.core.database.entity.ReadingProgressEntity
 import com.rvbaudio.core.database.entity.SiteProfileEntity
+import com.rvbaudio.core.database.entity.SpeechScriptEntity
+import com.rvbaudio.core.database.entity.SpeechSegmentEntity
 
 @Database(
     entities = [
@@ -36,8 +41,11 @@ import com.rvbaudio.core.database.entity.SiteProfileEntity
         MemoryTermEntity::class,
         MemoryEventEntity::class,
         ChapterSummaryEntity::class,
+        SpeechScriptEntity::class,
+        SpeechSegmentEntity::class,
+        AudioSegmentEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 abstract class RvbDatabase : RoomDatabase() {
@@ -48,6 +56,8 @@ abstract class RvbDatabase : RoomDatabase() {
     abstract fun backgroundTaskDao(): BackgroundTaskDao
     abstract fun siteProfileDao(): SiteProfileDao
     abstract fun memoryDao(): MemoryDao
+    abstract fun speechDao(): SpeechDao
+    abstract fun audioSegmentDao(): AudioSegmentDao
 
     companion object {
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -191,6 +201,77 @@ abstract class RvbDatabase : RoomDatabase() {
                     """.trimIndent(),
                 )
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_chapter_summaries_novelId_chapterOrder` ON `chapter_summaries` (`novelId`, `chapterOrder`)")
+            }
+        }
+
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `speech_scripts` (
+                        `id` TEXT NOT NULL,
+                        `chapterId` TEXT NOT NULL,
+                        `sourceVersionId` TEXT NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        `updatedAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`),
+                        FOREIGN KEY(`chapterId`) REFERENCES `chapters`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_speech_scripts_chapterId` ON `speech_scripts` (`chapterId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_speech_scripts_sourceVersionId` ON `speech_scripts` (`sourceVersionId`)")
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `speech_segments` (
+                        `id` TEXT NOT NULL,
+                        `scriptId` TEXT NOT NULL,
+                        `chapterId` TEXT NOT NULL,
+                        `segmentOrder` INTEGER NOT NULL,
+                        `sourceBlockId` TEXT NOT NULL,
+                        `sourceBlockHash` TEXT NOT NULL,
+                        `segmentType` TEXT NOT NULL,
+                        `speakerCharacterId` TEXT,
+                        `emotion` TEXT NOT NULL,
+                        `speakingStyleJson` TEXT NOT NULL,
+                        `spokenText` TEXT NOT NULL,
+                        `spokenTextHash` TEXT NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `updatedAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`),
+                        FOREIGN KEY(`scriptId`) REFERENCES `speech_scripts`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_speech_segments_scriptId` ON `speech_segments` (`scriptId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_speech_segments_chapterId` ON `speech_segments` (`chapterId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_speech_segments_sourceBlockId` ON `speech_segments` (`sourceBlockId`)")
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `audio_segments` (
+                        `id` TEXT NOT NULL,
+                        `speechSegmentId` TEXT NOT NULL,
+                        `renderConfigHash` TEXT NOT NULL,
+                        `ttsEngineType` TEXT NOT NULL,
+                        `voiceId` TEXT NOT NULL,
+                        `filePath` TEXT,
+                        `audioFormat` TEXT NOT NULL,
+                        `durationMs` INTEGER NOT NULL,
+                        `fileSizeBytes` INTEGER NOT NULL,
+                        `isPinned` INTEGER NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `lastAccessedAt` INTEGER NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`),
+                        FOREIGN KEY(`speechSegmentId`) REFERENCES `speech_segments`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_audio_segments_speechSegmentId` ON `audio_segments` (`speechSegmentId`)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_audio_segments_speechSegmentId_renderConfigHash` ON `audio_segments` (`speechSegmentId`, `renderConfigHash`)")
             }
         }
     }

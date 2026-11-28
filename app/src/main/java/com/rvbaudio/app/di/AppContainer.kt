@@ -5,6 +5,7 @@ import androidx.room.Room
 import com.rvbaudio.core.ai.AiConfigStore
 import com.rvbaudio.core.ai.AiGateway
 import com.rvbaudio.core.database.RvbDatabase
+import com.rvbaudio.core.database.dao.AudioSegmentDao
 import com.rvbaudio.core.database.dao.BackgroundTaskDao
 import com.rvbaudio.core.database.dao.ChapterDao
 import com.rvbaudio.core.database.dao.ChapterVersionDao
@@ -12,9 +13,12 @@ import com.rvbaudio.core.database.dao.MemoryDao
 import com.rvbaudio.core.database.dao.NovelDao
 import com.rvbaudio.core.database.dao.ReadingProgressDao
 import com.rvbaudio.core.database.dao.SiteProfileDao
+import com.rvbaudio.core.database.dao.SpeechDao
+import com.rvbaudio.core.media.PlaybackManager
 import com.rvbaudio.core.network.DomSimplifier
 import com.rvbaudio.core.network.HttpFetcher
 import com.rvbaudio.core.network.WebViewFetcher
+import com.rvbaudio.core.storage.AudioCacheManager
 import com.rvbaudio.core.storage.ChapterVersionStore
 import com.rvbaudio.core.storage.FileStorageManager
 import com.rvbaudio.core.storage.ReaderPreferences
@@ -22,9 +26,15 @@ import com.rvbaudio.core.task.ChapterDownloadExecutor
 import com.rvbaudio.core.task.ChapterTranslateExecutor
 import com.rvbaudio.core.task.TaskQueueManager
 import com.rvbaudio.core.task.TaskRecoveryCoordinator
+import com.rvbaudio.core.tts.ApiTtsEngine
+import com.rvbaudio.core.tts.AudioSynthesisManager
+import com.rvbaudio.core.tts.LocalAndroidTtsEngine
+import com.rvbaudio.core.tts.TtsConfigStore
 import com.rvbaudio.data.repository.ChapterRepository
 import com.rvbaudio.data.repository.NovelRepository
 import com.rvbaudio.data.repository.SiteProfileRepository
+import com.rvbaudio.domain.service.AudiobookExporter
+import com.rvbaudio.domain.service.BackupManager
 import com.rvbaudio.domain.service.ExtractionEngine
 import com.rvbaudio.domain.service.ImportCoordinator
 import com.rvbaudio.domain.service.LlmSiteAnalyzer
@@ -32,6 +42,8 @@ import com.rvbaudio.domain.service.MemoryContextBuilder
 import com.rvbaudio.domain.service.MemoryManager
 import com.rvbaudio.domain.service.ReadabilityFallback
 import com.rvbaudio.domain.service.ReadingPositionResolver
+import com.rvbaudio.domain.service.SpeechScriptManager
+import com.rvbaudio.domain.service.StaleSegmentDetector
 import com.rvbaudio.domain.service.TextBlockParser
 import com.rvbaudio.domain.service.TranslationManager
 import com.rvbaudio.domain.service.TxtImporter
@@ -64,6 +76,7 @@ class AppContainer(context: Context) {
             .addMigrations(
                 RvbDatabase.MIGRATION_1_2,
                 RvbDatabase.MIGRATION_2_3,
+                RvbDatabase.MIGRATION_3_4,
             )
             .build()
     }
@@ -75,6 +88,8 @@ class AppContainer(context: Context) {
     val backgroundTaskDao: BackgroundTaskDao by lazy { database.backgroundTaskDao() }
     val siteProfileDao: SiteProfileDao by lazy { database.siteProfileDao() }
     val memoryDao: MemoryDao by lazy { database.memoryDao() }
+    val speechDao: SpeechDao by lazy { database.speechDao() }
+    val audioSegmentDao: AudioSegmentDao by lazy { database.audioSegmentDao() }
 
     val httpFetcher: HttpFetcher by lazy { HttpFetcher() }
     val webViewFetcher: WebViewFetcher by lazy { WebViewFetcher(appContext) }
@@ -194,10 +209,80 @@ class AppContainer(context: Context) {
         )
     }
 
+    val staleSegmentDetector: StaleSegmentDetector by lazy {
+        StaleSegmentDetector(speechDao)
+    }
+
     val versionEditService: VersionEditService by lazy {
         VersionEditService(
             textBlockParser = textBlockParser,
             chapterVersionStore = chapterVersionStore,
+        ).apply {
+            onVersionEdited = { chapterId, updatedBlocks ->
+                staleSegmentDetector.markStaleForChapter(chapterId, updatedBlocks)
+            }
+        }
+    }
+
+    val speechScriptManager: SpeechScriptManager by lazy {
+        SpeechScriptManager(
+            chapterRepository = chapterRepository,
+            speechDao = speechDao,
+            textBlockParser = textBlockParser,
+            aiGateway = aiGateway,
+        )
+    }
+
+    val ttsConfigStore: TtsConfigStore by lazy { TtsConfigStore(appContext) }
+    val localAndroidTtsEngine: LocalAndroidTtsEngine by lazy { LocalAndroidTtsEngine(appContext) }
+    val apiTtsEngine: ApiTtsEngine by lazy { ApiTtsEngine() }
+
+    val audioCacheManager: AudioCacheManager by lazy {
+        AudioCacheManager(
+            cacheRootDir = appContext.cacheDir,
+            audioSegmentDao = audioSegmentDao,
+        )
+    }
+
+    val audioSynthesisManager: AudioSynthesisManager by lazy {
+        AudioSynthesisManager(
+            ttsConfigStore = ttsConfigStore,
+            localTtsEngine = localAndroidTtsEngine,
+            apiTtsEngine = apiTtsEngine,
+            audioSegmentDao = audioSegmentDao,
+            audioCacheManager = audioCacheManager,
+            speechScriptManager = speechScriptManager,
+            textBlockParser = textBlockParser,
+        )
+    }
+
+    val playbackManager: PlaybackManager by lazy {
+        PlaybackManager(
+            appContext = appContext,
+            chapterDao = chapterDao,
+            chapterRepository = chapterRepository,
+            speechDao = speechDao,
+            speechScriptManager = speechScriptManager,
+            audioSynthesisManager = audioSynthesisManager,
+            audioCacheManager = audioCacheManager,
+            ttsConfigStore = ttsConfigStore,
+        )
+    }
+
+    val audiobookExporter: AudiobookExporter by lazy {
+        AudiobookExporter(
+            filesDir = appContext.filesDir,
+            speechScriptManager = speechScriptManager,
+            speechDao = speechDao,
+            audioSynthesisManager = audioSynthesisManager,
+            audioSegmentDao = audioSegmentDao,
+        )
+    }
+
+    val backupManager: BackupManager by lazy {
+        BackupManager(
+            filesDir = appContext.filesDir,
+            database = database,
         )
     }
 

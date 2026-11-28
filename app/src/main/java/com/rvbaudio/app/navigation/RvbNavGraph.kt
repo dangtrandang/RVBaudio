@@ -1,6 +1,8 @@
 package com.rvbaudio.app.navigation
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.outlined.Home
@@ -32,10 +34,14 @@ import com.rvbaudio.feature.library.LibraryViewModel
 import com.rvbaudio.feature.memory.NovelMemoryScreen
 import com.rvbaudio.feature.novel.NovelDetailScreen
 import com.rvbaudio.feature.novel.NovelDetailViewModel
+import com.rvbaudio.feature.player.MiniPlayerBar
 import com.rvbaudio.feature.reader.ReaderScreen
 import com.rvbaudio.feature.reader.ReaderViewModel
 import com.rvbaudio.feature.settings.AiSettingsScreen
 import com.rvbaudio.feature.settings.SettingsScreen
+import com.rvbaudio.feature.settings.StorageAndBackupScreen
+import com.rvbaudio.feature.settings.TtsSettingsScreen
+import com.rvbaudio.feature.speech.SpeechScriptScreen
 import com.rvbaudio.feature.webimport.WebImportScreen
 import com.rvbaudio.feature.webimport.WebImportViewModel
 
@@ -71,34 +77,44 @@ fun RvbAudioRoot(
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
     val showBottomBar = topLevelDestinations.any { it.route == currentRoute }
+    val playbackState by appContainer.playbackManager.state.collectAsStateWithLifecycle()
 
     Scaffold(
         bottomBar = {
-            if (showBottomBar) {
-                NavigationBar {
-                    topLevelDestinations.forEach { destination ->
-                        val selected = currentRoute == destination.route
-                        NavigationBarItem(
-                            selected = selected,
-                            onClick = {
-                                if (!selected) {
-                                    navController.navigate(destination.route) {
-                                        popUpTo(navController.graph.findStartDestination().id) {
-                                            saveState = true
+            Column {
+                MiniPlayerBar(
+                    state = playbackState,
+                    onTogglePlayPause = appContainer.playbackManager::togglePlayPause,
+                    onPrevious = appContainer.playbackManager::skipPreviousSegment,
+                    onNext = appContainer.playbackManager::skipNextSegment,
+                    onStop = appContainer.playbackManager::stop,
+                )
+                if (showBottomBar) {
+                    NavigationBar {
+                        topLevelDestinations.forEach { destination ->
+                            val selected = currentRoute == destination.route
+                            NavigationBarItem(
+                                selected = selected,
+                                onClick = {
+                                    if (!selected) {
+                                        navController.navigate(destination.route) {
+                                            popUpTo(navController.graph.findStartDestination().id) {
+                                                saveState = true
+                                            }
+                                            launchSingleTop = true
+                                            restoreState = true
                                         }
-                                        launchSingleTop = true
-                                        restoreState = true
                                     }
-                                }
-                            },
-                            icon = {
-                                Icon(
-                                    imageVector = destination.icon,
-                                    contentDescription = destination.label,
-                                )
-                            },
-                            label = { Text(text = destination.label) },
-                        )
+                                },
+                                icon = {
+                                    Icon(
+                                        imageVector = destination.icon,
+                                        contentDescription = destination.label,
+                                    )
+                                },
+                                label = { Text(text = destination.label) },
+                            )
+                        }
                     }
                 }
             }
@@ -107,6 +123,7 @@ fun RvbAudioRoot(
         RvbNavGraph(
             appContainer = appContainer,
             navController = navController,
+            activeAudioBlockId = playbackState.activeBlockId,
             modifier = Modifier.padding(innerPadding),
         )
     }
@@ -116,6 +133,7 @@ fun RvbAudioRoot(
 fun RvbNavGraph(
     appContainer: AppContainer,
     navController: NavHostController,
+    activeAudioBlockId: String? = null,
     modifier: Modifier = Modifier,
 ) {
     NavHost(
@@ -154,6 +172,8 @@ fun RvbNavGraph(
         composable(Routes.SETTINGS) {
             SettingsScreen(
                 onOpenAiSettings = { navController.navigate(Routes.AI_SETTINGS) },
+                onOpenTtsSettings = { navController.navigate(Routes.TTS_SETTINGS) },
+                onOpenStorageBackup = { navController.navigate(Routes.STORAGE_BACKUP) },
                 onOpenWebImport = { navController.navigate(Routes.WEB_IMPORT) },
                 onOpenBrowser = { navController.navigate(Routes.browser()) },
             )
@@ -162,6 +182,33 @@ fun RvbNavGraph(
             AiSettingsScreen(
                 configStore = appContainer.aiConfigStore,
                 aiGateway = appContainer.aiGateway,
+                onBack = { navController.popBackStack() },
+            )
+        }
+        composable(Routes.TTS_SETTINGS) {
+            TtsSettingsScreen(
+                ttsConfigStore = appContainer.ttsConfigStore,
+                onBack = { navController.popBackStack() },
+            )
+        }
+        composable(Routes.STORAGE_BACKUP) {
+            StorageAndBackupScreen(
+                backupManager = appContainer.backupManager,
+                audioCacheManager = appContainer.audioCacheManager,
+                audioSegmentDao = appContainer.audioSegmentDao,
+                fileStorageManager = appContainer.fileStorageManager,
+                onBack = { navController.popBackStack() },
+            )
+        }
+        composable(
+            route = Routes.SPEECH_SCRIPT,
+            arguments = listOf(navArgument(Routes.ARG_CHAPTER_ID) { type = NavType.StringType }),
+        ) { backStackEntry ->
+            val chapterId = backStackEntry.arguments?.getString(Routes.ARG_CHAPTER_ID) ?: return@composable
+            SpeechScriptScreen(
+                chapterId = chapterId,
+                speechDao = appContainer.speechDao,
+                speechScriptManager = appContainer.speechScriptManager,
                 onBack = { navController.popBackStack() },
             )
         }
@@ -268,6 +315,13 @@ fun RvbNavGraph(
             )
             ReaderScreen(
                 viewModel = vm,
+                activeAudioBlockId = activeAudioBlockId,
+                onPlayAudiobook = { nId, cId ->
+                    appContainer.playbackManager.playChapter(nId, cId)
+                },
+                onOpenSpeechScript = { cId ->
+                    navController.navigate(Routes.speechScript(cId))
+                },
                 onBack = { navController.popBackStack() },
             )
         }

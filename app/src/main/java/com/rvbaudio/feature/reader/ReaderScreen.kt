@@ -67,6 +67,9 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 @Composable
 fun ReaderScreen(
     viewModel: ReaderViewModel,
+    activeAudioBlockId: String? = null,
+    onPlayAudiobook: (novelId: String, chapterId: String) -> Unit = { _, _ -> },
+    onOpenSpeechScript: (chapterId: String) -> Unit = {},
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -102,6 +105,16 @@ fun ReaderScreen(
                 index = if (state.initialPosition.blockIndex == 0 && state.initialPosition.scrollOffsetPx == 0) 0 else targetLazyIndex,
                 scrollOffset = state.initialPosition.scrollOffsetPx,
             )
+        }
+    }
+
+    // Auto-scroll to highlighted TTS segment block
+    LaunchedEffect(activeAudioBlockId, state.blocks) {
+        if (!activeAudioBlockId.isNullOrBlank() && state.blocks.isNotEmpty()) {
+            val blockIdx = state.blocks.indexOfFirst { it.blockId == activeAudioBlockId }
+            if (blockIdx >= 0) {
+                listState.animateScrollToItem(blockIdx + 1)
+            }
         }
     }
 
@@ -189,6 +202,7 @@ fun ReaderScreen(
                     }
 
                     items(state.blocks, key = { it.blockId }) { block ->
+                        val isHighlighted = block.blockId == activeAudioBlockId
                         Text(
                             text = block.text,
                             color = textColor,
@@ -197,6 +211,15 @@ fun ReaderScreen(
                             lineHeight = (settings.fontSizeSp * settings.lineHeightMultiplier).sp,
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .then(
+                                    if (isHighlighted) {
+                                        Modifier
+                                            .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f))
+                                            .padding(horizontal = 6.dp, vertical = 4.dp)
+                                    } else {
+                                        Modifier
+                                    },
+                                )
                                 .combinedClickable(
                                     onClick = { showControls = !showControls },
                                     onLongClick = { editingBlock = block },
@@ -306,6 +329,24 @@ fun ReaderScreen(
                     }
                     IconButton(onClick = { showChapterPicker = true }) {
                         Icon(Icons.AutoMirrored.Outlined.List, contentDescription = "Mục lục")
+                    }
+                    TextButton(
+                        enabled = state.currentChapter != null && state.blocks.isNotEmpty(),
+                        onClick = {
+                            val ch = state.currentChapter ?: return@TextButton
+                            onPlayAudiobook(ch.novelId, ch.id)
+                        },
+                    ) {
+                        Text("Nghe")
+                    }
+                    TextButton(
+                        enabled = state.currentChapter != null && state.blocks.isNotEmpty(),
+                        onClick = {
+                            val ch = state.currentChapter ?: return@TextButton
+                            onOpenSpeechScript(ch.id)
+                        },
+                    ) {
+                        Text("Kịch bản")
                     }
                     IconButton(onClick = { showSettingsSheet = true }) {
                         Icon(Icons.Outlined.Settings, contentDescription = "Cài đặt đọc")
