@@ -7,3 +7,9 @@ data class DownloadChaptersPayload(
     val novelId: String,
     val chapterIds: List<String>,
 )
+
+@Serializable
+data class TranslateChaptersPayload(
+    val novelId: String,
+    val chapterIds: List<String>,
+)

@@ -6,6 +6,7 @@ object Routes {
     const val HOME = "home"
     const val LIBRARY = "library"
     const val SETTINGS = "settings"
+    const val AI_SETTINGS = "ai_settings"
     const val WEB_IMPORT = "web_import"
     const val ARG_URL = "url"
     const val BROWSER = "browser?$ARG_URL={$ARG_URL}"

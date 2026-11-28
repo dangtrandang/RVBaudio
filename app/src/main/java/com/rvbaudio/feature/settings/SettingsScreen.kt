@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 fun SettingsScreen(
+    onOpenAiSettings: () -> Unit = {},
     onOpenWebImport: () -> Unit = {},
     onOpenBrowser: () -> Unit = {},
     modifier: Modifier = Modifier,
@@ -28,6 +29,20 @@ fun SettingsScreen(
             text = "Cài đặt",
             style = MaterialTheme.typography.headlineSmall,
         )
+
+        Card(
+            onClick = onOpenAiSettings,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text(text = "Cấu hình AI mặc định", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    text = "Provider, Base URL, API Key và Model dùng chung toàn app",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
 
         Card(
             onClick = onOpenWebImport,

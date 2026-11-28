@@ -187,6 +187,27 @@ fun NovelDetailScreen(
                 }
             }
 
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OutlinedButton(
+                        enabled = !state.isImporting,
+                        onClick = viewModel::translateNovelMetadata,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text("Dịch mô tả")
+                    }
+                    OutlinedButton(
+                        onClick = viewModel::translateAllDownloadedChapters,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text("Dịch tất cả")
+                    }
+                }
+            }
+
             if (novel.sourceUrl != null) {
                 item {
                     Row(

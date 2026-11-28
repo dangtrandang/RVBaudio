@@ -122,9 +122,15 @@ fun WebImportScreen(
                         Text("Nhập từ URL")
                     }
                     OutlinedButton(
+                        enabled = !state.isImporting && state.urlInput.isNotBlank(),
+                        onClick = viewModel::analyzeUrlWithAi,
+                    ) {
+                        Text("AI phân tích")
+                    }
+                    OutlinedButton(
                         onClick = { onOpenBrowser(state.urlInput.trim()) },
                     ) {
-                        Text("Mở Trình duyệt")
+                        Text("Trình duyệt")
                     }
                 }
             }

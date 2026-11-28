@@ -2,6 +2,8 @@ package com.rvbaudio.app.di
 
 import android.content.Context
 import androidx.room.Room
+import com.rvbaudio.core.ai.AiConfigStore
+import com.rvbaudio.core.ai.AiGateway
 import com.rvbaudio.core.database.RvbDatabase
 import com.rvbaudio.core.database.dao.BackgroundTaskDao
 import com.rvbaudio.core.database.dao.ChapterDao
@@ -16,6 +18,7 @@ import com.rvbaudio.core.storage.ChapterVersionStore
 import com.rvbaudio.core.storage.FileStorageManager
 import com.rvbaudio.core.storage.ReaderPreferences
 import com.rvbaudio.core.task.ChapterDownloadExecutor
+import com.rvbaudio.core.task.ChapterTranslateExecutor
 import com.rvbaudio.core.task.TaskQueueManager
 import com.rvbaudio.core.task.TaskRecoveryCoordinator
 import com.rvbaudio.data.repository.ChapterRepository
@@ -23,10 +26,13 @@ import com.rvbaudio.data.repository.NovelRepository
 import com.rvbaudio.data.repository.SiteProfileRepository
 import com.rvbaudio.domain.service.ExtractionEngine
 import com.rvbaudio.domain.service.ImportCoordinator
+import com.rvbaudio.domain.service.LlmSiteAnalyzer
 import com.rvbaudio.domain.service.ReadabilityFallback
 import com.rvbaudio.domain.service.ReadingPositionResolver
 import com.rvbaudio.domain.service.TextBlockParser
+import com.rvbaudio.domain.service.TranslationManager
 import com.rvbaudio.domain.service.TxtImporter
+import com.rvbaudio.domain.service.VersionEditService
 
 /**
  * Manual DI container scoped to the Application lifecycle.
@@ -36,6 +42,8 @@ class AppContainer(context: Context) {
     val appContext: Context = context.applicationContext
 
     val textBlockParser: TextBlockParser by lazy { TextBlockParser() }
+    val aiConfigStore: AiConfigStore by lazy { AiConfigStore(appContext) }
+    val aiGateway: AiGateway by lazy { AiGateway(aiConfigStore) }
 
     val fileStorageManager: FileStorageManager by lazy {
         FileStorageManager(
@@ -140,6 +148,40 @@ class AppContainer(context: Context) {
             extractionEngine = extractionEngine,
             textBlockParser = textBlockParser,
             chapterVersionStore = chapterVersionStore,
+        )
+    }
+
+    val translationManager: TranslationManager by lazy {
+        TranslationManager(
+            aiGateway = aiGateway,
+            novelDao = novelDao,
+            chapterDao = chapterDao,
+            chapterVersionDao = chapterVersionDao,
+            chapterVersionStore = chapterVersionStore,
+            textBlockParser = textBlockParser,
+        )
+    }
+
+    val chapterTranslateExecutor: ChapterTranslateExecutor by lazy {
+        ChapterTranslateExecutor(
+            backgroundTaskDao = backgroundTaskDao,
+            chapterDao = chapterDao,
+            translationManager = translationManager,
+        )
+    }
+
+    val versionEditService: VersionEditService by lazy {
+        VersionEditService(
+            textBlockParser = textBlockParser,
+            chapterVersionStore = chapterVersionStore,
+        )
+    }
+
+    val llmSiteAnalyzer: LlmSiteAnalyzer by lazy {
+        LlmSiteAnalyzer(
+            aiGateway = aiGateway,
+            domSimplifier = domSimplifier,
+            extractionEngine = extractionEngine,
         )
     }
 

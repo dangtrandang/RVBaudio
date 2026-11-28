@@ -93,6 +93,11 @@ class ForegroundTaskService : Service() {
                         updateNotification("Đang tải ($done/$total): $title", done, total)
                     }
                 }
+                TaskType.TRANSLATE_CHAPTERS -> {
+                    appContainer.chapterTranslateExecutor.execute(next) { done, total, title ->
+                        updateNotification("Đang dịch ($done/$total): $title", done, total)
+                    }
+                }
                 else -> {
                     dao.updateStatus(
                         taskId = next.id,

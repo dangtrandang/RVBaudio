@@ -9,9 +9,12 @@ import com.rvbaudio.domain.model.ChapterRules
 import com.rvbaudio.domain.model.FetchStrategy
 import com.rvbaudio.domain.model.MetadataRules
 import com.rvbaudio.domain.model.SiteProfileRules
+import com.rvbaudio.domain.model.SiteProfileSourceType
 import com.rvbaudio.domain.model.TocRules
 import com.rvbaudio.domain.service.ImportCoordinator
 import com.rvbaudio.domain.service.ImportNovelResult
+import com.rvbaudio.domain.service.LlmSiteAnalyzer
+import com.rvbaudio.domain.service.SiteAnalysisResult
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -31,6 +34,7 @@ data class WebImportUiState(
 class WebImportViewModel(
     private val importCoordinator: ImportCoordinator,
     private val siteProfileRepository: SiteProfileRepository,
+    private val llmSiteAnalyzer: LlmSiteAnalyzer,
 ) : ViewModel() {
 
     private val urlFlow = MutableStateFlow("")
@@ -124,6 +128,40 @@ class WebImportViewModel(
         }
     }
 
+    fun analyzeUrlWithAi() {
+        val url = urlFlow.value.trim()
+        if (url.isEmpty() || importingFlow.value) return
+        viewModelScope.launch {
+            importingFlow.value = true
+            statusFlow.value = "Đang tải trang và phân tích cấu trúc bằng AI..."
+            try {
+                val snapshot = importCoordinator.fetchSnapshot(url, forceWebViewFlow.value)
+                when (val res = llmSiteAnalyzer.analyzeAndValidate(snapshot)) {
+                    is SiteAnalysisResult.Validated -> {
+                        val existing = siteProfileRepository.getByDomain(res.rules.domain)
+                        if (existing != null && existing.healthStatus == "HEALTHY") {
+                            statusFlow.value = "AI đã xác thực (${res.previewTitle}, ${res.previewTocCount} chương) nhưng không tự ghi đè profile HEALTHY hiện có."
+                        } else {
+                            siteProfileRepository.saveProfile(
+                                domain = res.rules.domain,
+                                displayName = res.rules.domain,
+                                rules = res.rules,
+                                sourceType = SiteProfileSourceType.LLM_VERIFIED,
+                            )
+                            statusFlow.value = "Đã xác thực & lưu Site Profile AI cho ${res.rules.domain} (${res.previewTocCount} chương)."
+                        }
+                    }
+                    is SiteAnalysisResult.Failure -> {
+                        statusFlow.value = "Phân tích AI thất bại: ${res.reason}"
+                    }
+                }
+            } catch (t: Throwable) {
+                statusFlow.value = "Lỗi tải trang: ${t.message}"
+            }
+            importingFlow.value = false
+        }
+    }
+
     fun deleteSiteProfile(id: String) {
         viewModelScope.launch {
             siteProfileRepository.deleteProfile(id)
@@ -133,10 +171,11 @@ class WebImportViewModel(
     class Factory(
         private val importCoordinator: ImportCoordinator,
         private val siteProfileRepository: SiteProfileRepository,
+        private val llmSiteAnalyzer: LlmSiteAnalyzer,
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return WebImportViewModel(importCoordinator, siteProfileRepository) as T
+            return WebImportViewModel(importCoordinator, siteProfileRepository, llmSiteAnalyzer) as T
         }
     }
 }

@@ -3,6 +3,7 @@ package com.rvbaudio.feature.novel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.rvbaudio.core.ai.AiResult
 import com.rvbaudio.core.database.entity.BackgroundTaskEntity
 import com.rvbaudio.core.database.entity.ChapterEntity
 import com.rvbaudio.core.database.entity.NovelEntity
@@ -12,9 +13,11 @@ import com.rvbaudio.data.repository.ChapterRepository
 import com.rvbaudio.data.repository.NovelRepository
 import com.rvbaudio.domain.model.DownloadStatus
 import com.rvbaudio.domain.model.TaskStatus
+import com.rvbaudio.domain.model.TranslationStatus
 import com.rvbaudio.domain.service.ImportCoordinator
 import com.rvbaudio.domain.service.ImportNovelResult
 import com.rvbaudio.domain.service.ParsedChapter
+import com.rvbaudio.domain.service.TranslationManager
 import com.rvbaudio.domain.service.TxtImporter
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -41,6 +44,7 @@ class NovelDetailViewModel(
     private val txtImporter: TxtImporter,
     private val importCoordinator: ImportCoordinator,
     private val taskQueueManager: TaskQueueManager,
+    private val translationManager: TranslationManager,
 ) : ViewModel() {
 
     private val novelFlow = MutableStateFlow<NovelEntity?>(null)
@@ -160,6 +164,42 @@ class NovelDetailViewModel(
         }
     }
 
+    fun translateAllDownloadedChapters() {
+        viewModelScope.launch {
+            val ids = uiState.value.chapters
+                .filter {
+                    it.downloadStatus == DownloadStatus.DOWNLOADED &&
+                        it.translationStatus != TranslationStatus.TRANSLATED
+                }
+                .map { it.id }
+            if (ids.isEmpty()) {
+                messageFlow.value = "Không có chương đã tải nào chưa dịch."
+            } else {
+                taskQueueManager.enqueueTranslateChapters(novelId, ids)
+                messageFlow.value = "Đã xếp hàng dịch ${ids.size} chương."
+            }
+        }
+    }
+
+    fun translateNovelMetadata() {
+        if (importingFlow.value) return
+        viewModelScope.launch {
+            importingFlow.value = true
+            importProgressFlow.value = "Đang dịch tên & mô tả truyện..."
+            when (val res = translationManager.translateNovelMetadata(novelId)) {
+                is AiResult.Success -> {
+                    messageFlow.value = "Đã dịch tên & mô tả truyện."
+                    refreshNovel()
+                }
+                is AiResult.Error -> {
+                    messageFlow.value = "Dịch metadata thất bại: ${res.message}"
+                }
+            }
+            importingFlow.value = false
+            importProgressFlow.value = null
+        }
+    }
+
     fun pauseActiveTask() {
         val taskId = uiState.value.activeTask?.id ?: return
         viewModelScope.launch { taskQueueManager.pauseTask(taskId) }
@@ -205,6 +245,7 @@ class NovelDetailViewModel(
         private val txtImporter: TxtImporter,
         private val importCoordinator: ImportCoordinator,
         private val taskQueueManager: TaskQueueManager,
+        private val translationManager: TranslationManager,
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -215,6 +256,7 @@ class NovelDetailViewModel(
                 txtImporter = txtImporter,
                 importCoordinator = importCoordinator,
                 taskQueueManager = taskQueueManager,
+                translationManager = translationManager,
             ) as T
         }
     }

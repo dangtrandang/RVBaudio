@@ -3,8 +3,10 @@ package com.rvbaudio.feature.reader
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -55,11 +57,13 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rvbaudio.core.storage.ReaderFontFamily
 import com.rvbaudio.core.storage.ReaderThemeMode
+import com.rvbaudio.domain.model.TextBlock
+import com.rvbaudio.domain.model.VersionType
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 
-@OptIn(ExperimentalMaterial3Api::class, FlowPreview::class)
+@OptIn(ExperimentalMaterial3Api::class, FlowPreview::class, ExperimentalFoundationApi::class)
 @Composable
 fun ReaderScreen(
     viewModel: ReaderViewModel,
@@ -72,6 +76,7 @@ fun ReaderScreen(
     var showControls by remember { mutableStateOf(true) }
     var showSettingsSheet by remember { mutableStateOf(false) }
     var showChapterPicker by remember { mutableStateOf(false) }
+    var editingBlock by remember { mutableStateOf<TextBlock?>(null) }
 
     val listState = rememberLazyListState()
 
@@ -190,6 +195,12 @@ fun ReaderScreen(
                             fontFamily = fontFamily,
                             fontSize = settings.fontSizeSp.sp,
                             lineHeight = (settings.fontSizeSp * settings.lineHeightMultiplier).sp,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .combinedClickable(
+                                    onClick = { showControls = !showControls },
+                                    onLongClick = { editingBlock = block },
+                                ),
                         )
                     }
 
@@ -250,6 +261,19 @@ fun ReaderScreen(
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Quay lại")
+                    }
+                },
+                actions = {
+                    if (state.hasTranslation) {
+                        TextButton(onClick = viewModel::toggleOriginalAndTranslation) {
+                            Text(if (state.currentVersionType == VersionType.ORIGINAL) "Bản dịch" else "Bản gốc")
+                        }
+                    }
+                    TextButton(
+                        enabled = !state.isTranslating,
+                        onClick = viewModel::translateCurrentChapter,
+                    ) {
+                        Text(if (state.isTranslating) "Đang dịch..." else if (state.hasTranslation) "Dịch lại" else "Dịch")
                     }
                 },
             )
@@ -336,5 +360,30 @@ fun ReaderScreen(
                 }
             }
         }
+    }
+
+    editingBlock?.let { block ->
+        val idx = state.blocks.indexOfFirst { it.blockId == block.blockId }
+        BlockEditDialog(
+            block = block,
+            canMergeNext = idx in 0 until state.blocks.lastIndex,
+            onDismiss = { editingBlock = null },
+            onSaveEdit = { newText ->
+                editingBlock = null
+                viewModel.editBlockText(block.blockId, newText)
+            },
+            onSplit = { first, second ->
+                editingBlock = null
+                viewModel.splitBlockText(block.blockId, first, second)
+            },
+            onMergeNext = {
+                editingBlock = null
+                viewModel.mergeBlockWithNext(block.blockId)
+            },
+            onDelete = {
+                editingBlock = null
+                viewModel.deleteBlockItem(block.blockId)
+            },
+        )
     }
 }

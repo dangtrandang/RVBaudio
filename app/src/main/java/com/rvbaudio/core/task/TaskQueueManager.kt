@@ -55,6 +55,35 @@ class TaskQueueManager(
         taskId
     }
 
+    suspend fun enqueueTranslateChapters(
+        novelId: String,
+        chapterIds: List<String>,
+    ): String? = withContext(Dispatchers.IO) {
+        if (chapterIds.isEmpty()) return@withContext null
+        val now = System.currentTimeMillis()
+        val taskId = UUID.randomUUID().toString()
+        val payload = json.encodeToString(TranslateChaptersPayload(novelId, chapterIds))
+        backgroundTaskDao.insert(
+            BackgroundTaskEntity(
+                id = taskId,
+                taskType = TaskType.TRANSLATE_CHAPTERS,
+                novelId = novelId,
+                payloadJson = payload,
+                status = TaskStatus.QUEUED,
+                autoResume = true,
+                totalItems = chapterIds.size,
+                completedItems = 0,
+                currentItemId = null,
+                retryCount = 0,
+                maxRetries = 3,
+                createdAt = now,
+                updatedAt = now,
+            ),
+        )
+        ForegroundTaskService.start(appContext)
+        taskId
+    }
+
     suspend fun pauseTask(taskId: String) = withContext(Dispatchers.IO) {
         val task = backgroundTaskDao.getById(taskId) ?: return@withContext
         backgroundTaskDao.updateStatus(

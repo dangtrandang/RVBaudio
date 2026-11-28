@@ -33,6 +33,7 @@ import com.rvbaudio.feature.novel.NovelDetailScreen
 import com.rvbaudio.feature.novel.NovelDetailViewModel
 import com.rvbaudio.feature.reader.ReaderScreen
 import com.rvbaudio.feature.reader.ReaderViewModel
+import com.rvbaudio.feature.settings.AiSettingsScreen
 import com.rvbaudio.feature.settings.SettingsScreen
 import com.rvbaudio.feature.webimport.WebImportScreen
 import com.rvbaudio.feature.webimport.WebImportViewModel
@@ -151,8 +152,16 @@ fun RvbNavGraph(
         }
         composable(Routes.SETTINGS) {
             SettingsScreen(
+                onOpenAiSettings = { navController.navigate(Routes.AI_SETTINGS) },
                 onOpenWebImport = { navController.navigate(Routes.WEB_IMPORT) },
                 onOpenBrowser = { navController.navigate(Routes.browser()) },
+            )
+        }
+        composable(Routes.AI_SETTINGS) {
+            AiSettingsScreen(
+                configStore = appContainer.aiConfigStore,
+                aiGateway = appContainer.aiGateway,
+                onBack = { navController.popBackStack() },
             )
         }
         composable(Routes.WEB_IMPORT) {
@@ -160,6 +169,7 @@ fun RvbNavGraph(
                 factory = WebImportViewModel.Factory(
                     importCoordinator = appContainer.importCoordinator,
                     siteProfileRepository = appContainer.siteProfileRepository,
+                    llmSiteAnalyzer = appContainer.llmSiteAnalyzer,
                 ),
             )
             WebImportScreen(
@@ -206,6 +216,7 @@ fun RvbNavGraph(
                     txtImporter = appContainer.txtImporter,
                     importCoordinator = appContainer.importCoordinator,
                     taskQueueManager = appContainer.taskQueueManager,
+                    translationManager = appContainer.translationManager,
                 ),
             )
             NovelDetailScreen(
@@ -232,8 +243,11 @@ fun RvbNavGraph(
                     initialChapterId = chapterId,
                     novelRepository = appContainer.novelRepository,
                     chapterRepository = appContainer.chapterRepository,
+                    chapterVersionDao = appContainer.chapterVersionDao,
                     readerPreferences = appContainer.readerPreferences,
                     positionResolver = appContainer.readingPositionResolver,
+                    translationManager = appContainer.translationManager,
+                    versionEditService = appContainer.versionEditService,
                 ),
             )
             ReaderScreen(
