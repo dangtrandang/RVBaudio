@@ -15,9 +15,11 @@ object Routes {
     const val ARG_CHAPTER_ID = "chapterId"
 
     const val NOVEL_DETAIL = "novel/{$ARG_NOVEL_ID}"
+    const val NOVEL_MEMORY = "novel/{$ARG_NOVEL_ID}/memory"
     const val READER = "reader/{$ARG_NOVEL_ID}/{$ARG_CHAPTER_ID}"
 
     fun novelDetail(novelId: String): String = "novel/$novelId"
+    fun novelMemory(novelId: String): String = "novel/$novelId/memory"
     fun reader(novelId: String, chapterId: String): String = "reader/$novelId/$chapterId"
     fun browser(initialUrl: String = ""): String = "browser?$ARG_URL=${Uri.encode(initialUrl)}"
 }

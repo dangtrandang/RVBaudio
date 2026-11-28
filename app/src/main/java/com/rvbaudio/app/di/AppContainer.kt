@@ -8,6 +8,7 @@ import com.rvbaudio.core.database.RvbDatabase
 import com.rvbaudio.core.database.dao.BackgroundTaskDao
 import com.rvbaudio.core.database.dao.ChapterDao
 import com.rvbaudio.core.database.dao.ChapterVersionDao
+import com.rvbaudio.core.database.dao.MemoryDao
 import com.rvbaudio.core.database.dao.NovelDao
 import com.rvbaudio.core.database.dao.ReadingProgressDao
 import com.rvbaudio.core.database.dao.SiteProfileDao
@@ -27,6 +28,8 @@ import com.rvbaudio.data.repository.SiteProfileRepository
 import com.rvbaudio.domain.service.ExtractionEngine
 import com.rvbaudio.domain.service.ImportCoordinator
 import com.rvbaudio.domain.service.LlmSiteAnalyzer
+import com.rvbaudio.domain.service.MemoryContextBuilder
+import com.rvbaudio.domain.service.MemoryManager
 import com.rvbaudio.domain.service.ReadabilityFallback
 import com.rvbaudio.domain.service.ReadingPositionResolver
 import com.rvbaudio.domain.service.TextBlockParser
@@ -58,7 +61,10 @@ class AppContainer(context: Context) {
             RvbDatabase::class.java,
             DATABASE_NAME,
         )
-            .addMigrations(RvbDatabase.MIGRATION_1_2)
+            .addMigrations(
+                RvbDatabase.MIGRATION_1_2,
+                RvbDatabase.MIGRATION_2_3,
+            )
             .build()
     }
 
@@ -68,6 +74,7 @@ class AppContainer(context: Context) {
     val readingProgressDao: ReadingProgressDao by lazy { database.readingProgressDao() }
     val backgroundTaskDao: BackgroundTaskDao by lazy { database.backgroundTaskDao() }
     val siteProfileDao: SiteProfileDao by lazy { database.siteProfileDao() }
+    val memoryDao: MemoryDao by lazy { database.memoryDao() }
 
     val httpFetcher: HttpFetcher by lazy { HttpFetcher() }
     val webViewFetcher: WebViewFetcher by lazy { WebViewFetcher(appContext) }
@@ -151,6 +158,19 @@ class AppContainer(context: Context) {
         )
     }
 
+    val memoryContextBuilder: MemoryContextBuilder by lazy {
+        MemoryContextBuilder(memoryDao)
+    }
+
+    val memoryManager: MemoryManager by lazy {
+        MemoryManager(
+            aiGateway = aiGateway,
+            chapterDao = chapterDao,
+            chapterRepository = chapterRepository,
+            memoryDao = memoryDao,
+        )
+    }
+
     val translationManager: TranslationManager by lazy {
         TranslationManager(
             aiGateway = aiGateway,
@@ -159,7 +179,11 @@ class AppContainer(context: Context) {
             chapterVersionDao = chapterVersionDao,
             chapterVersionStore = chapterVersionStore,
             textBlockParser = textBlockParser,
-        )
+        ).apply {
+            memoryContextProvider = { novelId, chapterOrder, rawText ->
+                memoryContextBuilder.buildContextForChapter(novelId, chapterOrder, rawText)
+            }
+        }
     }
 
     val chapterTranslateExecutor: ChapterTranslateExecutor by lazy {

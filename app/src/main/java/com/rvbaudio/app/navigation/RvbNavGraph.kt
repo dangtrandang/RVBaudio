@@ -29,6 +29,7 @@ import com.rvbaudio.feature.home.HomeScreen
 import com.rvbaudio.feature.home.HomeViewModel
 import com.rvbaudio.feature.library.LibraryScreen
 import com.rvbaudio.feature.library.LibraryViewModel
+import com.rvbaudio.feature.memory.NovelMemoryScreen
 import com.rvbaudio.feature.novel.NovelDetailScreen
 import com.rvbaudio.feature.novel.NovelDetailViewModel
 import com.rvbaudio.feature.reader.ReaderScreen
@@ -225,6 +226,21 @@ fun RvbNavGraph(
                 onOpenChapter = { chapterId ->
                     navController.navigate(Routes.reader(novelId, chapterId))
                 },
+                onOpenMemory = {
+                    navController.navigate(Routes.novelMemory(novelId))
+                },
+            )
+        }
+        composable(
+            route = Routes.NOVEL_MEMORY,
+            arguments = listOf(navArgument(Routes.ARG_NOVEL_ID) { type = NavType.StringType }),
+        ) { backStackEntry ->
+            val novelId = backStackEntry.arguments?.getString(Routes.ARG_NOVEL_ID) ?: return@composable
+            NovelMemoryScreen(
+                novelId = novelId,
+                memoryDao = appContainer.memoryDao,
+                memoryManager = appContainer.memoryManager,
+                onBack = { navController.popBackStack() },
             )
         }
         composable(

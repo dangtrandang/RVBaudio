@@ -56,6 +56,7 @@ fun NovelDetailScreen(
     viewModel: NovelDetailViewModel,
     onBack: () -> Unit,
     onOpenChapter: (chapterId: String) -> Unit,
+    onOpenMemory: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -204,6 +205,11 @@ fun NovelDetailScreen(
                         modifier = Modifier.weight(1f),
                     ) {
                         Text("Dịch tất cả")
+                    }
+                    OutlinedButton(
+                        onClick = onOpenMemory,
+                    ) {
+                        Text("Memory")
                     }
                 }
             }
