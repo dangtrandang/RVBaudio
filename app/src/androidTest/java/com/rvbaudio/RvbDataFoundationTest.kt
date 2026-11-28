@@ -121,7 +121,7 @@ class RvbDataFoundationTest {
         )
 
         // 1. Save ORIGINAL
-        val originalBlocks = parser.parseToBlocks("Đoạn gốc 1.\nĐoạn gốc 2.")
+        val originalBlocks = parser.parseToBlocks("Đoạn gốc 1.\n\nĐoạn gốc 2.")
         val origResult = versionStore.saveNewVersion(
             novelId = novelId,
             chapterId = chapterId,

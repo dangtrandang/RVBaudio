@@ -36,8 +36,11 @@ class TextBlockParser {
     }
 
     /**
-     * Splits raw chapter text into ordered TextBlocks.
-     * Every block gets its own unique blockId even when two blocks have identical text.
+     * Splits raw chapter text into ordered TextBlocks:
+     * - Normalizes CRLF and CR to LF.
+     * - Splits only on one or more blank lines (preserving single newlines within a block).
+     * - Trims each block, drops empty/whitespace-only blocks, and assigns contiguous ordinals from 0.
+     * - Every block gets its own unique blockId even when two blocks have identical text.
      */
     fun parseToBlocks(
         rawContent: String,
@@ -48,12 +51,11 @@ class TextBlockParser {
             .replace("\r", "\n")
 
         val paragraphs = unified
-            .split('\n')
-            .map { it.trim() }
+            .split(BLANK_LINE_REGEX)
+            .map { normalizeText(it) }
             .filter { it.isNotEmpty() }
 
-        return paragraphs.mapIndexed { index, paragraph ->
-            val normalized = normalizeText(paragraph)
+        return paragraphs.mapIndexed { index, normalized ->
             TextBlock(
                 blockId = idGenerator(),
                 ordinal = index,
@@ -75,6 +77,7 @@ class TextBlockParser {
     }
 
     private companion object {
+        val BLANK_LINE_REGEX = Regex("\\n(?:[ \\t]*\\n)+")
         val WHITESPACE_REGEX = Regex("\\s+")
     }
 }
